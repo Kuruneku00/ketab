@@ -1367,8 +1367,13 @@ fun SettingsScreen(
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(4.dp))
+                val versionText = if (prefs.usePersianDigits) {
+                    PersianDigits.toPersian(BuildConfig.VERSION_NAME)
+                } else {
+                    BuildConfig.VERSION_NAME
+                }
                 Text(
-                    text = "نسخه ${PersianDigits.formatText(BuildConfig.VERSION_NAME, prefs.usePersianDigits)} · همدم مطالعه، کتابخانه شخصی و دفترچه آفلاین",
+                    text = "نسخه $versionText · همدم مطالعه، کتابخانه شخصی و دفترچه آفلاین",
                     style = MaterialTheme.typography.bodySmall,
                     color = c.secondaryText
                 )
