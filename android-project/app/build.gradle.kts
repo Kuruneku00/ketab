@@ -15,14 +15,22 @@ val releaseKeyAlias = System.getenv("KEY_ALIAS")
 val releaseKeyPassword = System.getenv("KEY_PASSWORD")
     ?: (project.findProperty("KEY_PASSWORD") as String?)
 
-val hasReleaseSigning = !releaseStorePath.isNullOrBlank() &&
+val resolvedKeystoreFile = releaseStorePath
+    ?.takeIf { it.isNotBlank() }
+    ?.let { path ->
+        val direct = java.io.File(path)
+        if (direct.isAbsolute) direct else rootProject.file(path)
+    }
+
+val hasReleaseSigning = resolvedKeystoreFile?.isFile == true &&
     !releaseStorePassword.isNullOrBlank() &&
     !releaseKeyAlias.isNullOrBlank() &&
-    !releaseKeyPassword.isNullOrBlank() &&
-    file(releaseStorePath).isFile
+    !releaseKeyPassword.isNullOrBlank()
 
 val isReleaseTaskRequested = gradle.startParameter.taskNames.any { task ->
-    task.contains("release", ignoreCase = true)
+    task.contains("release", ignoreCase = true) ||
+        task.equals("build", ignoreCase = true) ||
+        task.endsWith(":build", ignoreCase = true)
 }
 
 if (isReleaseTaskRequested && !hasReleaseSigning) {
@@ -55,6 +63,9 @@ android {
         versionCode = resolvedVersionCode
         versionName = resolvedVersionName
 
+        // Keep only supported app languages (English + Persian) to trim unused library locale resources
+        resourceConfigurations += listOf("en", "fa")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -64,7 +75,7 @@ android {
     signingConfigs {
         create("release") {
             if (hasReleaseSigning) {
-                storeFile = file(releaseStorePath!!)
+                storeFile = resolvedKeystoreFile
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
@@ -103,9 +114,33 @@ android {
         buildConfig = true
     }
 
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    lint {
+        checkReleaseBuilds = true
+        abortOnError = true
+        disable += setOf(
+            "MissingTranslation",
+            "ExtraTranslation",
+            "GradleDependency",
+            "NewerVersionAvailable"
+        )
+    }
+
     packaging {
         resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += setOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/LICENSE*",
+                "/META-INF/NOTICE*",
+                "/META-INF/*.version",
+                "/META-INF/INDEX.LIST",
+                "/META-INF/DEPENDENCIES",
+                "/DebugProbesKt.bin"
+            )
         }
     }
 }
@@ -126,7 +161,6 @@ dependencies {
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
-    implementation(libs.androidx.ui.text.google.fonts)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
@@ -140,10 +174,6 @@ dependencies {
     implementation(libs.androidx.biometric)
 
     implementation(libs.coil.compose)
-    implementation(libs.androidx.camera.camera2)
-    implementation(libs.androidx.camera.lifecycle)
-    implementation(libs.androidx.camera.view)
-    implementation(libs.mlkit.barcode.scanning)
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)

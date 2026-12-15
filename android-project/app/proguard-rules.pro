@@ -1,5 +1,6 @@
 -keep class com.ketabkhaneh.app.database.** { *; }
 -keep class com.ketabkhaneh.app.backup.** { *; }
+-keep class com.ketabkhaneh.app.worker.** { *; }
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
 # Preserve kotlinx.serialization metadata & companion serializers in minified release builds

@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   build-debug:
-    name: Debug Build & Unit Tests
+    name: Debug Build & Unit Tests (Internal Testing Only)
     runs-on: ubuntu-latest
 
     defaults:
@@ -53,7 +53,7 @@ jobs:
             "build-tools;35.0.0"
 
       - name: Run Unit Tests & Build Debug APK
-        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
+        run: gradle --no-daemon --stacktrace testDebugUnitTest :app:assembleDebug
 
       - name: Verify Debug APK
         run: |
@@ -61,7 +61,7 @@ jobs:
           test -f "$APK"
           ls -lh "$APK"
 
-      - name: Upload Debug APK
+      - name: Upload Debug APK (Not For Store Release)
         uses: actions/upload-artifact@v4
         with:
           name: Aurelius-Debug-APK
@@ -71,7 +71,7 @@ jobs:
           retention-days: 14
 
   build-release:
-    name: Signed Release Build (Myket)
+    name: Signed Release Build (Myket Production)
     runs-on: ubuntu-latest
 
     defaults:
@@ -133,27 +133,46 @@ jobs:
           chmod 600 "$KEYSTORE_TMP"
           test -s "$KEYSTORE_TMP"
 
-      - name: Build Signed Release APK
+      - name: Build Signed Release APK & Run Release Lint
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/aurelius-release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle --no-daemon --stacktrace clean assembleRelease
+        run: gradle --no-daemon --stacktrace clean :app:assembleRelease :app:lintRelease
 
-      - name: Verify Signed Release APK (Signature, Package ID, Version, Label)
+      - name: Verify Signed Release APK (Signature, SHA-256 Match, Size, Package ID, Label)
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/aurelius-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
           test -f "$APK"
-          ls -lh "$APK"
+
+          SIZE_BYTES=$(wc -c < "$APK")
+          SIZE_MB=$(awk -v b="$SIZE_BYTES" 'BEGIN { printf "%.2f", b / (1024 * 1024) }')
+          echo "Final Release APK: $APK ($SIZE_BYTES bytes / ${SIZE_MB} MB)"
 
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
 
           VERIFY_OUT=$("$APKSIGNER" verify --verbose --print-certs "$APK")
           echo "$VERIFY_OUT"
+
           if echo "$VERIFY_OUT" | grep -qi "CN=Android Debug"; then
-            echo "::error::Release APK appears signed with an Android Debug certificate!"
+            echo "::error::Release APK is signed with an Android Debug certificate!"
+            exit 1
+          fi
+
+          APK_SHA256=$(echo "$VERIFY_OUT" | awk -F': ' '/certificate SHA-256 digest:/ {gsub(/[^0-9a-fA-F]/, "", $2); print tolower($2); exit}')
+          KEYSTORE_SHA256=$(LC_ALL=C keytool -list -v -keystore "$KEYSTORE_PATH" -alias "$KEY_ALIAS" -storepass:env KEYSTORE_PASSWORD | awk -F': ' '/^[[:space:]]*SHA256:/ {gsub(/[^0-9a-fA-F]/, "", $2); print tolower($2); exit}')
+
+          echo "APK certificate SHA-256:      $APK_SHA256"
+          echo "Keystore certificate SHA-256: $KEYSTORE_SHA256"
+
+          if [ -z "$APK_SHA256" ] || [ -z "$KEYSTORE_SHA256" ] || [ "$APK_SHA256" != "$KEYSTORE_SHA256" ]; then
+            echo "::error::Release APK certificate SHA-256 does not match the configured Aurelius release keystore!"
             exit 1
           fi
 
@@ -161,6 +180,10 @@ jobs:
           echo "$BADGING" | head -n 10
           echo "$BADGING" | grep -q "package: name='com.ketabkhaneh.app'"
           echo "$BADGING" | grep -q "application-label:'Aurelius'"
+          if echo "$BADGING" | grep -q "application-debuggable"; then
+            echo "::error::Release APK must not be debuggable!"
+            exit 1
+          fi
 
       - name: Upload Myket Release APK
         uses: actions/upload-artifact@v4
@@ -179,7 +202,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          gradle --no-daemon --stacktrace bundleRelease
+          gradle --no-daemon --stacktrace :app:bundleRelease
           AAB="app/build/outputs/bundle/release/app-release.aab"
           test -f "$AAB"
           ls -lh "$AAB"
