@@ -195,7 +195,8 @@ class AmbientAudioManager(
 
         try {
             while (!released.get()) {
-                val activePlayback: Boolean
+                var shouldExit = false
+                var activePlayback = false
                 synchronized(wakeLockMonitor) {
                     while (!released.get() && !hasActiveAudioWorkLocked()) {
                         audioTrack?.let { track ->
@@ -208,16 +209,19 @@ class AmbientAudioManager(
                         }
                         wakeLockMonitor.wait(500L)
                     }
-                    if (released.get()) break
-
-                    val duck = duckMultiplier
-                    val fadingOut = shouldFadeOutAndPause || !desiredPlay || !hasFocus
-                    for (i in soundEntries.indices) {
-                        localTargets[i] = if (fadingOut) 0f else targetGains[i] * duck
+                    if (released.get()) {
+                        shouldExit = true
+                    } else {
+                        val duck = duckMultiplier
+                        val fadingOut = shouldFadeOutAndPause || !desiredPlay || !hasFocus
+                        for (i in soundEntries.indices) {
+                            localTargets[i] = if (fadingOut) 0f else targetGains[i] * duck
+                        }
+                        activePlayback = !fadingOut || currentGains.any { it > 0.0008f }
                     }
-                    activePlayback = !fadingOut || currentGains.any { it > 0.0008f }
                 }
 
+                if (shouldExit) break
                 if (!activePlayback) continue
 
                 // Lazily decode any newly enabled channel before mixing
@@ -227,7 +231,8 @@ class AmbientAudioManager(
                     }
                 }
 
-                val track = audioTrack ?: createAudioTrack().also { audioTrack = it } ?: run {
+                val track = audioTrack ?: createAudioTrack().also { audioTrack = it }
+                if (track == null) {
                     Thread.sleep(100L)
                     continue
                 }
@@ -394,8 +399,18 @@ class AmbientAudioManager(
 
     private fun requestFocus(): Boolean {
         if (hasFocus) return true
-        val res = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && focusRequest != null) {
-            audioManager.requestAudioFocus(focusRequest)
+        val res = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val req = focusRequest
+            if (req != null) {
+                audioManager.requestAudioFocus(req)
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.requestAudioFocus(
+                    focusChangeListener,
+                    AudioManager.STREAM_MUSIC,
+                    AudioManager.AUDIOFOCUS_GAIN
+                )
+            }
         } else {
             @Suppress("DEPRECATION")
             audioManager.requestAudioFocus(
@@ -425,8 +440,14 @@ class AmbientAudioManager(
 
     private fun abandonFocus() {
         if (!hasFocus && !waitingDelayedFocus) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && focusRequest != null) {
-            runCatching { audioManager.abandonAudioFocusRequest(focusRequest) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val req = focusRequest
+            if (req != null) {
+                runCatching { audioManager.abandonAudioFocusRequest(req) }
+            } else {
+                @Suppress("DEPRECATION")
+                runCatching { audioManager.abandonAudioFocus(focusChangeListener) }
+            }
         } else {
             @Suppress("DEPRECATION")
             runCatching { audioManager.abandonAudioFocus(focusChangeListener) }
