@@ -1,0 +1,6 @@
+{
+  "name": "Ketabkhaneh — کتابخانه و همدم مطالعه",
+  "description": "اپلیکیشن اندرویدی کتابخانه شخصی، ردیاب مطالعه، دفترچه یادداشت و همراه هوشمند آفلاین با طراحی دارک آکادمیا",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

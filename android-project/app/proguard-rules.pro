@@ -1,0 +1,3 @@
+-keep class com.ketabkhaneh.app.database.** { *; }
+-keep class com.ketabkhaneh.app.backup.** { *; }
+-keepattributes *Annotation*
