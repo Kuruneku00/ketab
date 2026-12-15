@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -18,7 +20,7 @@ val releaseKeyPassword = System.getenv("KEY_PASSWORD")
 val resolvedKeystoreFile = releaseStorePath
     ?.takeIf { it.isNotBlank() }
     ?.let { path ->
-        val direct = java.io.File(path)
+        val direct = File(path)
         if (direct.isAbsolute) direct else rootProject.file(path)
     }
 
