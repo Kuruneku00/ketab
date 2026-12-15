@@ -4,10 +4,21 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Deep midnight-dark academia field -->
     <path
-        android:fillColor="#17151B"
+        android:fillColor="#0B0D14"
         android:pathData="M0,0h108v108h-108z" />
+    <!-- Subtle warm obsidian central glow medallion -->
     <path
-        android:fillColor="#211D27"
-        android:pathData="M14,14h80v80h-80z" />
+        android:fillColor="#121624"
+        android:pathData="M54,10A44,44 0 1,1 53.99,10Z" />
+    <path
+        android:fillColor="#171C2D"
+        android:pathData="M54,20A34,34 0 1,1 53.99,20Z" />
+    <!-- Faint antique gold astrolabe ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,19A35,35 0 1,1 53.99,19Z"
+        android:strokeWidth="0.9"
+        android:strokeColor="#38D4AF37" />
 </vector>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">کتابخانه</string>
-    <string name="app_subtitle">همدم مطالعه و کتابخانه شخصی</string>
+    <string name="app_name">Aurelius</string>
+    <string name="app_subtitle">کتابخانه‌ای فراتر از تصور</string>
     <string name="nav_home">خانه</string>
     <string name="nav_library">کتابخانه</string>
     <string name="nav_reading">مطالعه</string>

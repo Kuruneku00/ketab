@@ -46,6 +46,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isForeground = MutableStateFlow(true)
     private val _systemReducedOrBatterySave = MutableStateFlow(false)
     private val _environmentTimePhase = MutableStateFlow(EnvironmentTimeResolver.currentPhase())
+    private val _preferencesLoaded = MutableStateFlow(false)
     private val _pageTurnTrigger = MutableStateFlow(0)
     private val _sleepTimerMinutes = MutableStateFlow(0)
     private val _sleepTimerRemainingSeconds = MutableStateFlow(0L)
@@ -59,6 +60,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val pageTurnTrigger: StateFlow<Int> = _pageTurnTrigger.asStateFlow()
     val systemReducedOrBatterySave: StateFlow<Boolean> = _systemReducedOrBatterySave.asStateFlow()
     val environmentTimePhase: StateFlow<EnvironmentTimePhase> = _environmentTimePhase.asStateFlow()
+    val preferencesLoaded: StateFlow<Boolean> = _preferencesLoaded.asStateFlow()
 
     private var sleepTimerJob: Job? = null
     private var masterVolPersistJob: Job? = null
@@ -71,7 +73,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     val preferences: StateFlow<AppPreferences> = combine(
-        prefsStore.preferencesFlow,
+        prefsStore.preferencesFlow
+            .catch {
+                _preferencesLoaded.value = true
+                emit(AppPreferences())
+            }
+            .onEach { _preferencesLoaded.value = true },
         _ambientAudioPlaying,
         combine(_liveMasterVolume, _liveRainIntensity) { master, rain -> master to rain },
         _liveChannelVolumes,

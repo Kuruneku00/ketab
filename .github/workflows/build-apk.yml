@@ -1,7 +1,13 @@
-name: Build Ketabkhaneh APK
+name: Build Aurelius APK & Myket Release
 
 on:
   workflow_dispatch:
+    inputs:
+      build_aab:
+        description: "Also build signed Release AAB (separate artifact)"
+        required: false
+        type: boolean
+        default: true
 
   push:
     branches:
@@ -14,8 +20,8 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build Android APK
+  build-debug:
+    name: Debug Build & Unit Tests
     runs-on: ubuntu-latest
 
     defaults:
@@ -46,13 +52,10 @@ jobs:
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Verify Android SDK
-        run: sdkmanager --list_installed
+      - name: Run Unit Tests & Build Debug APK
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
 
-      - name: Build Debug APK
-        run: gradle --no-daemon --stacktrace assembleDebug
-
-      - name: Verify APK
+      - name: Verify Debug APK
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -f "$APK"
@@ -61,8 +64,136 @@ jobs:
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: Ketabkhaneh-APK
+          name: Aurelius-Debug-APK
           path: android-project/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+  build-release:
+    name: Signed Release Build (Myket)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: android-project
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -z "$KEYSTORE_BASE64" ] && missing="$missing KEYSTORE_BASE64"
+          [ -z "$KEYSTORE_PASSWORD" ] && missing="$missing KEYSTORE_PASSWORD"
+          [ -z "$KEY_ALIAS" ] && missing="$missing KEY_ALIAS"
+          [ -z "$KEY_PASSWORD" ] && missing="$missing KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing required GitHub Repository Secrets:$missing"
+            echo "Configure these secrets in GitHub -> Settings -> Secrets and variables -> Actions:"
+            echo "  - KEYSTORE_BASE64 (base64-encoded production .jks/.keystore file)"
+            echo "  - KEYSTORE_PASSWORD (store password)"
+            echo "  - KEY_ALIAS (signing key alias)"
+            echo "  - KEY_PASSWORD (key password)"
+            exit 1
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: Decode release keystore to temporary directory
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          KEYSTORE_TMP="$RUNNER_TEMP/aurelius-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > "$KEYSTORE_TMP"
+          chmod 600 "$KEYSTORE_TMP"
+          test -s "$KEYSTORE_TMP"
+
+      - name: Build Signed Release APK
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/aurelius-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle --no-daemon --stacktrace clean assembleRelease
+
+      - name: Verify Signed Release APK (Signature, Package ID, Version, Label)
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+          ls -lh "$APK"
+
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
+
+          VERIFY_OUT=$("$APKSIGNER" verify --verbose --print-certs "$APK")
+          echo "$VERIFY_OUT"
+          if echo "$VERIFY_OUT" | grep -qi "CN=Android Debug"; then
+            echo "::error::Release APK appears signed with an Android Debug certificate!"
+            exit 1
+          fi
+
+          BADGING=$("$AAPT2" dump badging "$APK")
+          echo "$BADGING" | head -n 10
+          echo "$BADGING" | grep -q "package: name='com.ketabkhaneh.app'"
+          echo "$BADGING" | grep -q "application-label:'Aurelius'"
+
+      - name: Upload Myket Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aurelius-Myket-Release
+          path: android-project/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Build Optional Signed Release AAB
+        if: ${{ inputs.build_aab != false }}
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/aurelius-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          gradle --no-daemon --stacktrace bundleRelease
+          AAB="app/build/outputs/bundle/release/app-release.aab"
+          test -f "$AAB"
+          ls -lh "$AAB"
+
+      - name: Upload Signed Release AAB
+        if: ${{ inputs.build_aab != false }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aurelius-Release-AAB
+          path: android-project/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/aurelius-release.jks"

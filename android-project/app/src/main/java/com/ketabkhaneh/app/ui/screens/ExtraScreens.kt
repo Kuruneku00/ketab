@@ -1048,14 +1048,14 @@ fun OnboardingScreen(
         Icon(Icons.Outlined.AutoStories, contentDescription = null, tint = c.primaryGold, modifier = Modifier.size(64.dp))
         Spacer(Modifier.height(20.dp))
         Text(
-            text = "به کتابخانه شخصی خود خوش آمدید",
+            text = "به Aurelius خوش آمدید",
             style = MaterialTheme.typography.headlineMedium,
             color = c.primaryText,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "فضایی آرام، آفلاین و امن برای مدیریت کتاب‌ها، ثبت جلسات مطالعه، یادداشت‌برداری و همراهی با اورلیوس.",
+            text = "کتابخانه‌ای فراتر از تصور؛ فضایی آرام، آفلاین و امن برای مدیریت کتاب‌ها، ثبت جلسات مطالعه، یادداشت‌برداری و همراهی با اورلیوس.",
             style = MaterialTheme.typography.bodyLarge,
             color = c.secondaryText,
             textAlign = TextAlign.Center
@@ -1067,7 +1067,7 @@ fun OnboardingScreen(
             colors = ButtonDefaults.buttonColors(containerColor = c.primaryGold, contentColor = c.background),
             contentPadding = PaddingValues(horizontal = 32.dp, vertical = 14.dp)
         ) {
-            Text("ورود به کتابخانه", fontWeight = FontWeight.Bold)
+            Text("ورود به Aurelius", fontWeight = FontWeight.Bold)
         }
     }
 }

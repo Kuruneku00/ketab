@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.ketabkhaneh.app.BuildConfig
 import com.ketabkhaneh.app.core.*
 import com.ketabkhaneh.app.database.*
 import com.ketabkhaneh.app.designsystem.*
@@ -1352,6 +1353,25 @@ fun SettingsScreen(
                     Spacer(Modifier.height(6.dp))
                     Text("فایل ذخیره شد: $backupResult", style = MaterialTheme.typography.labelMedium, color = c.primaryGold)
                 }
+            }
+        }
+
+        item {
+            EditorialCard {
+                Text("درباره Aurelius", style = MaterialTheme.typography.titleMedium, color = c.primaryText)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Aurelius — کتابخانه‌ای فراتر از تصور",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.primaryGold,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "نسخه ${PersianDigits.formatText(BuildConfig.VERSION_NAME, prefs.usePersianDigits)} · همدم مطالعه، کتابخانه شخصی و دفترچه آفلاین",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.secondaryText
+                )
             }
         }
     }
